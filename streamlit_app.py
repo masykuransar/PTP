@@ -41,6 +41,16 @@ def cari_file_default(nama_file):
     return path if os.path.exists(path) else None
 
 
+def cari_rtrw_default():
+    """Cari file .zip atau .geojson pertama yang ada di folder yang sama dengan app.py."""
+    if not os.path.isdir(BASE_DIR):
+        return None
+    for nama in sorted(os.listdir(BASE_DIR)):
+        if nama.lower().endswith((".zip", ".geojson", ".json")):
+            return os.path.join(BASE_DIR, nama)
+    return None
+
+
 def ambil_field_dari_template(template_bytes):
     """Baca semua placeholder {{ ... }} di template.docx secara otomatis."""
     doc = DocxTemplate(io.BytesIO(template_bytes))
@@ -298,18 +308,36 @@ st.caption(
     "(dari kolom 'koordinat_lokasi', format desimal: `1.234567, 124.567890`)."
 )
 
-rtrw_file = st.file_uploader(
-    "Upload pola ruang RTRW — GeoJSON (.geojson/.json) atau Shapefile (.zip berisi .shp + .dbf + .shx + .prj)",
-    type=["geojson", "json", "zip"],
-    key="rtrw_uploader",
-)
+rtrw_default = cari_rtrw_default()
+pakai_rtrw_default = False
+if rtrw_default:
+    st.success(f"Ditemukan: {os.path.basename(rtrw_default)}")
+    pakai_rtrw_default = st.checkbox("Pakai file ini", value=True, key="pakai_rtrw_default")
 
-if rtrw_file is not None:
+rtrw_file = None
+if not pakai_rtrw_default:
+    rtrw_file = st.file_uploader(
+        "Upload pola ruang RTRW — GeoJSON (.geojson/.json) atau Shapefile (.zip berisi .shp + .dbf + .shx + .prj)",
+        type=["geojson", "json", "zip"],
+        key="rtrw_uploader",
+    )
+
+rtrw_bytes = None
+rtrw_nama = None
+if pakai_rtrw_default:
+    with open(rtrw_default, "rb") as f:
+        rtrw_bytes = f.read()
+    rtrw_nama = os.path.basename(rtrw_default)
+elif rtrw_file is not None:
+    rtrw_bytes = rtrw_file.read()
+    rtrw_nama = rtrw_file.name
+
+if rtrw_bytes is not None:
     try:
-        if rtrw_file.name.lower().endswith(".zip"):
-            rtrw_records, field_tersedia = muat_rtrw_shapefile_zip(rtrw_file.read())
+        if rtrw_nama.lower().endswith(".zip"):
+            rtrw_records, field_tersedia = muat_rtrw_shapefile_zip(rtrw_bytes)
         else:
-            rtrw_records, field_tersedia = muat_rtrw_geojson(rtrw_file.read())
+            rtrw_records, field_tersedia = muat_rtrw_geojson(rtrw_bytes)
 
         st.success(f"Berhasil memuat {len(rtrw_records)} poligon zona pola ruang.")
 
